@@ -2,14 +2,22 @@ openapi: 3.1.0
 
 info:
   title: API de Gustambosos
-  version: 0.2.0
-  summary: Catálogo de espíritus y colección de cada usuario.
+  version: 0.3.0
+  summary: Catálogo de espíritus, colección y perfil de cada usuario.
   description: |
     Contrato entre el front (Angular) y el back (Spring Boot).
 
     **Archivos.** Las imágenes y los modelos 3D no pasan por esta API. Los campos
     `miniaturaUrl`, `imagenUrl` y `modeloUrl` apuntan al servidor de archivos y el
     navegador los descarga directamente de allí.
+
+    **Acceso.** Firebase Authentication gestiona el acceso con Google, el correo y la
+    contraseña. Esta API no recibe ni guarda contraseñas, y por eso no tiene endpoints de
+    registro ni de login. El front obtiene de Firebase un token de identidad y lo envía
+    en cada petición. El back identifica al usuario siempre por ese token.
+
+    **Perfil.** La primera vez que llega un token válido, el back crea el perfil del
+    usuario en PostgreSQL, vinculado a su UID de Firebase.
 
     **Sesión.** El catálogo se puede consultar sin iniciar sesión. Si se envía un token
     válido, cada espíritu incluye además `miEstado`. Si se envía un token caducado o
@@ -18,8 +26,8 @@ info:
     **Errores.** Todos usan el formato `application/problem+json` (RFC 9457), que
     Spring genera con `ProblemDetail`.
 
-    **Fuera de esta versión:** registro, login, perfil, amigos, chat, grupos,
-    intercambios y administración.
+    **Fuera de esta versión:** subir el avatar, eliminar la cuenta, amigos, chat,
+    grupos, intercambios y administración.
 
 servers:
   - url: /api
@@ -32,6 +40,8 @@ tags:
     description: Lo que tiene el usuario y su progreso.
   - name: Wishlist
     description: Espíritus que el usuario desea.
+  - name: Perfil
+    description: Datos del usuario dentro de la web.
 
 security:
   - tokenJwt: []
@@ -287,6 +297,65 @@ paths:
         '500':
           $ref: '#/components/responses/ErrorInterno'
 
+  /usuarios/yo:
+    get:
+      tags: [Perfil]
+      operationId: obtenerMiPerfil
+      summary: Mi perfil
+      description: El correo no se incluye, porque está en Firebase y el front lo lee de allí.
+      responses:
+        '200':
+          description: Perfil del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+              example:
+                id: 7
+                nombreUsuario: gustamboso7
+                fortniteNickname: null
+                avatarUrl: null
+                idioma: es
+                rol: USUARIO
+        '401':
+          $ref: '#/components/responses/SinSesion'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+    patch:
+      tags: [Perfil]
+      operationId: actualizarMiPerfil
+      summary: Cambiar mi perfil
+      description: Se envían solo los campos que cambian. El rol no se puede cambiar desde aquí.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActualizarPerfil'
+            example: { nombreUsuario: gustamboso_pro, idioma: en }
+      responses:
+        '200':
+          description: Perfil actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+              example:
+                id: 7
+                nombreUsuario: gustamboso_pro
+                fortniteNickname: null
+                avatarUrl: null
+                idioma: en
+                rol: USUARIO
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '401':
+          $ref: '#/components/responses/SinSesion'
+        '409':
+          $ref: '#/components/responses/NombreEnUso'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+
   /usuarios/{usuarioId}/espiritus:
     get:
       tags: [Colección]
@@ -357,7 +426,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 'Cabecera `Authorization: Bearer <token>`. El login se definirá en el contrato de autenticación.'
+      description: 'Token de identidad de Firebase, en la cabecera `Authorization: Bearer <token>`. Caduca en una hora; el SDK de Firebase lo renueva en el front.'
 
   parameters:
     EspirituId:
@@ -539,6 +608,50 @@ components:
       properties:
         nivel: { type: integer, format: int32, minimum: 1, maximum: 5 }
 
+    NombreUsuario:
+      type: string
+      description: Único en toda la web, sin distinguir mayúsculas.
+      minLength: 3
+      maxLength: 20
+      pattern: '^[A-Za-z0-9_]+$'
+
+    Idioma:
+      type: string
+      description: Idioma de la web.
+      enum: [es, en]
+
+    Perfil:
+      type: object
+      required: [id, nombreUsuario, fortniteNickname, avatarUrl, idioma, rol]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identificador interno. No es el UID de Firebase.
+        nombreUsuario:
+          description: El back genera uno provisional en el primer acceso y el usuario puede cambiarlo.
+          $ref: '#/components/schemas/NombreUsuario'
+        fortniteNickname: { type: [string, 'null'], maxLength: 32 }
+        avatarUrl: { type: [string, 'null'], format: uri }
+        idioma: { $ref: '#/components/schemas/Idioma' }
+        rol:
+          type: string
+          enum: [USUARIO, ADMIN]
+          description: Sirve para mostrar u ocultar el panel de administración. El back comprueba el permiso en cada petición.
+
+    ActualizarPerfil:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        nombreUsuario: { $ref: '#/components/schemas/NombreUsuario' }
+        fortniteNickname:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 32
+          description: Nulo para borrarlo.
+        idioma: { $ref: '#/components/schemas/Idioma' }
+
     ProgresoGeneracion:
       type: object
       required: [generacion, coleccionados, maxed, total]
@@ -609,6 +722,15 @@ components:
             title: Acceso no permitido
             status: 403
             detail: Solo puedes ver la colección de tus amigos.
+    NombreEnUso:
+      description: Otro usuario ya tiene ese nombre.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+          example:
+            title: Nombre en uso
+            status: 409
+            detail: Ese nombre de usuario ya está ocupado.
     YaColeccionado:
       description: El espíritu ya está en mi colección, así que no puede ir a la wishlist.
       content:
