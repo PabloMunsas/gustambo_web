@@ -1,4 +1,4 @@
 package com.gustambosos.backend_gustambos.service;
 
-public class SpiritService {
+public interface SpiritService {
 }

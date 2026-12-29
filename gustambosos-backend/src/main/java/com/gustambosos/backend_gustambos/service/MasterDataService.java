@@ -1,4 +1,4 @@
 package com.gustambosos.backend_gustambos.service;
 
-public class MasterDataService {
+public interface MasterDataService {
 }

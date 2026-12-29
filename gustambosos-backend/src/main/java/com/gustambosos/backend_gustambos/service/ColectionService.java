@@ -1,4 +1,4 @@
 package com.gustambosos.backend_gustambos.service;
 
-public class ColectionService {
+public interface ColectionService {
 }
