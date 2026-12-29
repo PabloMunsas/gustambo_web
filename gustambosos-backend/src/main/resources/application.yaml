@@ -1,3 +1,6 @@
 spring:
   application:
     name: backend-gustambos
+
+server:
+  port: 8081
