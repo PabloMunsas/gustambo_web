@@ -1,0 +1,21 @@
+.collection-bg {
+    min-height: calc(100vh - 61px);
+    padding: 2rem 1.25rem;
+    background:
+        radial-gradient(circle at 15% 10%, rgba(34, 211, 238, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(168, 85, 247, 0.14), transparent 45%),
+        var(--bg-page);
+}
+
+.hero {
+    max-width: 1120px;
+    margin: 0 auto 1.5rem;
+}
+
+.grid {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+}

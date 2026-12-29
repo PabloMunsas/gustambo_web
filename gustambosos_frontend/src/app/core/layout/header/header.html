@@ -1,0 +1,40 @@
+<header class="topbar">
+    <a class="brand" routerLink="/">GustambosOS</a>
+
+    <div class="right-actions">
+        <div class="social-wrap" [class.is-open]="socialOpen()">
+            <button type="button" class="glass-skew social-trigger" [attr.aria-expanded]="socialOpen()"
+                aria-controls="social-steps" (click)="toggleSocial()">
+                <span class="skew-content">
+                    <span>Social</span>
+                    <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
+                </span>
+            </button>
+
+            <div id="social-steps" class="social-steps" [attr.inert]="socialOpen() ? null : ''">
+                <a class="glass-skew step-item" style="--step-delay: 40ms" routerLink="/social/amigos"
+                    (click)="closeSocial()">
+                    <span class="skew-content">
+                        <span>Amigos</span>
+                        <span class="material-symbols-outlined step-icon" aria-hidden="true">group</span>
+                    </span>
+                </a>
+
+                <a class="glass-skew step-item" style="--step-delay: 110ms" routerLink="/social/grupos"
+                    (click)="closeSocial()">
+                    <span class="skew-content">
+                        <span>Grupos</span>
+                        <span class="material-symbols-outlined step-icon" aria-hidden="true">diversity_3</span>
+                    </span>
+                </a>
+            </div>
+        </div>
+
+        <a class="glass-skew login-btn" routerLink="/login">
+            <span class="skew-content">
+                <span>Loguearse</span>
+                <span class="material-symbols-outlined" aria-hidden="true">account_circle</span>
+            </span>
+        </a>
+    </div>
+</header>

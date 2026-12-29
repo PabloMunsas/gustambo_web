@@ -1,0 +1,168 @@
+$glass-bg: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.28) 0%,
+        rgba(186, 230, 253, 0.16) 55%,
+        rgba(255, 255, 255, 0.22) 100%);
+$glass-border: rgba(255, 255, 255, 0.48);
+$hover-ease: ease-in-out;
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 60px;
+    padding: 0 1.5rem;
+    background: var(--nav-grad);
+    color: #fff;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+
+.brand {
+    font-weight: 700;
+    font-size: 1.05rem;
+    text-decoration: none;
+    color: #fff;
+}
+
+.right-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.social-wrap {
+    position: relative;
+
+    &.is-open {
+        .chevron {
+            transform: rotate(180deg);
+        }
+
+        .social-steps {
+            opacity: 1;
+            pointer-events: auto;
+            transition: opacity 0.32s $hover-ease;
+
+            .step-item {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) skewX(-16deg);
+                transition:
+                    opacity 0.42s $hover-ease,
+                    transform 0.52s $hover-ease,
+                    background 0.32s $hover-ease,
+                    box-shadow 0.32s $hover-ease;
+                transition-delay: var(--step-delay, 0ms), var(--step-delay, 0ms), 0ms, 0ms;
+            }
+        }
+    }
+}
+
+.glass-skew {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 1.05rem;
+    border-radius: 11px;
+    border: 1px solid $glass-border;
+    background: $glass-bg;
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        0 10px 24px rgba(15, 23, 42, 0.2);
+    color: #fff;
+    text-decoration: none;
+    transform: skewX(-16deg);
+    will-change: transform, opacity;
+}
+
+.skew-content {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    transform: skewX(16deg);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.social-trigger {
+    min-width: 132px;
+    cursor: pointer;
+    transition:
+        background 0.34s $hover-ease,
+        box-shadow 0.34s $hover-ease;
+
+    &:hover {
+        background: linear-gradient(135deg,
+                rgba(255, 255, 255, 0.36) 0%,
+                rgba(186, 230, 253, 0.24) 100%);
+    }
+}
+
+.chevron {
+    font-size: 1.15rem;
+    line-height: 1;
+    transition: transform 0.38s $hover-ease;
+}
+
+.social-steps {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    right: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.42rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s $hover-ease;
+}
+
+.step-item {
+    width: 148px;
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) skewX(-16deg);
+    transition:
+        opacity 0.3s $hover-ease,
+        transform 0.38s $hover-ease,
+        background 0.32s $hover-ease,
+        box-shadow 0.32s $hover-ease;
+
+    &:nth-child(2) {
+        margin-right: 0.45rem;
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.34);
+    }
+}
+
+.step-icon {
+    font-size: 1.1rem;
+    line-height: 1;
+    color: #e0f2fe;
+}
+
+.login-btn {
+    cursor: pointer;
+    transition:
+        background 0.34s $hover-ease,
+        box-shadow 0.34s $hover-ease;
+
+    &:hover {
+        background: linear-gradient(135deg,
+                rgba(255, 255, 255, 0.36) 0%,
+                rgba(186, 230, 253, 0.24) 100%);
+    }
+}
+
+.material-symbols-outlined {
+    font-size: 1.2rem;
+    line-height: 1;
+}
