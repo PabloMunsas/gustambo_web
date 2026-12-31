@@ -2,13 +2,13 @@ openapi: 3.1.0
 
 info:
   title: API de Gustambosos
-  version: 0.3.0
+  version: 0.4.0
   summary: Catálogo de espíritus, colección y perfil de cada usuario.
   description: |
     Contrato entre el front (Angular) y el back (Spring Boot).
 
     **Archivos.** Las imágenes y los modelos 3D no pasan por esta API. Los campos
-    `miniaturaUrl`, `imagenUrl` y `modeloUrl` apuntan al servidor de archivos y el
+    `thumbnailUrl`, `imageUrl` y `modelUrl` apuntan al servidor de archivos y el
     navegador los descarga directamente de allí.
 
     **Acceso.** Firebase Authentication gestiona el acceso con Google, el correo y la
@@ -20,7 +20,7 @@ info:
     usuario en PostgreSQL, vinculado a su UID de Firebase.
 
     **Sesión.** El catálogo se puede consultar sin iniciar sesión. Si se envía un token
-    válido, cada espíritu incluye además `miEstado`. Si se envía un token caducado o
+    válido, cada espíritu incluye además `myStatus`. Si se envía un token caducado o
     incorrecto, la respuesta es 401, también en el catálogo.
 
     **Errores.** Todos usan el formato `application/problem+json` (RFC 9457), que
@@ -44,13 +44,13 @@ tags:
     description: Datos del usuario dentro de la web.
 
 security:
-  - tokenJwt: []
+  - firebaseToken: []
 
 paths:
-  /datos-maestros:
+  /master-data:
     get:
       tags: [Catálogo]
-      operationId: obtenerDatosMaestros
+      operationId: getMasterData
       summary: Rarezas, variantes y generaciones
       description: Para pintar los filtros y el selector de generación. Cambia muy poco, así que el front puede guardarlo en memoria.
       security: []
@@ -60,41 +60,41 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DatosMaestros'
+                $ref: '#/components/schemas/MasterData'
               example:
-                rarezas:
-                  - { id: 3, nombre: Épico, color: '#FFDE59' }
-                variantes:
-                  - { id: 2, nombre: Cromado, color: '#8C52FF' }
-                generaciones:
-                  - { id: 1, nombre: Generación 1 }
+                rarities:
+                  - { id: 3, name: Épico, color: '#FFDE59' }
+                variants:
+                  - { id: 2, name: Cromado, color: '#8C52FF' }
+                seasons:
+                  - { id: 1, name: Generación 1 }
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /espiritus:
+  /spirits:
     get:
       tags: [Catálogo]
-      operationId: listarEspiritus
+      operationId: listSpirits
       summary: Catálogo paginado, con búsqueda y filtros
       description: |
         Los filtros distintos se combinan con Y. Los valores repetidos de un mismo filtro
-        se combinan con O: `rarezaId=3&rarezaId=4` devuelve los de cualquiera de las dos.
+        se combinan con O: `rarityId=3&rarityId=4` devuelve los de cualquiera de las dos.
 
-        «Mi colección» es esta misma petición con `coleccionado=true`, y «Mi wishlist»,
-        con `enWishlist=true`. Esos dos filtros requieren sesión: sin ella, responde 401.
+        «Mi colección» es esta misma petición con `collected=true`, y «Mi wishlist»,
+        con `inWishlist=true`. Esos dos filtros requieren sesión: sin ella, responde 401.
       security:
         - {}
-        - tokenJwt: []
+        - firebaseToken: []
       parameters:
-        - $ref: '#/components/parameters/Nombre'
-        - $ref: '#/components/parameters/RarezaId'
-        - $ref: '#/components/parameters/VarianteId'
-        - $ref: '#/components/parameters/GeneracionId'
-        - name: coleccionado
+        - $ref: '#/components/parameters/Name'
+        - $ref: '#/components/parameters/RarityId'
+        - $ref: '#/components/parameters/VariantId'
+        - $ref: '#/components/parameters/SeasonId'
+        - name: collected
           in: query
           description: '`true`, solo los que tengo; `false`, solo los que me faltan. Requiere sesión.'
           schema: { type: boolean }
-        - name: enWishlist
+        - name: inWishlist
           in: query
           description: '`true`, solo los de mi wishlist; `false`, solo los que no están en ella. Requiere sesión.'
           schema: { type: boolean }
@@ -107,80 +107,80 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginaEspiritus'
+                $ref: '#/components/schemas/SpiritPage'
               examples:
-                conSesion:
+                authenticated:
                   summary: Con sesión iniciada
                   value:
                     content:
                       - id: 12
-                        nombre: Muñeco
-                        rareza: { id: 3, nombre: Épico, color: '#FFDE59' }
-                        variante: { id: 2, nombre: Cromado, color: '#8C52FF' }
-                        generacion: { id: 1, nombre: Generación 1 }
-                        miniaturaUrl: https://archivos.example.com/espiritus/12/miniatura-v1.webp
-                        miEstado: { coleccionado: true, nivel: 5, maxed: true, enWishlist: false }
+                        name: Muñeco
+                        rarity: { id: 3, name: Épico, color: '#FFDE59' }
+                        variant: { id: 2, name: Cromado, color: '#8C52FF' }
+                        season: { id: 1, name: Generación 1 }
+                        thumbnailUrl: https://files.example.com/spirits/12/thumbnail-v1.webp
+                        myStatus: { collected: true, level: 5, maxed: true, inWishlist: false }
                     page: { size: 12, number: 0, totalElements: 1, totalPages: 1 }
-                sinSesion:
+                anonymous:
                   summary: Sin sesión
                   value:
                     content:
                       - id: 12
-                        nombre: Muñeco
-                        rareza: { id: 3, nombre: Épico, color: '#FFDE59' }
-                        variante: { id: 2, nombre: Cromado, color: '#8C52FF' }
-                        generacion: { id: 1, nombre: Generación 1 }
-                        miniaturaUrl: https://archivos.example.com/espiritus/12/miniatura-v1.webp
-                        miEstado: null
+                        name: Muñeco
+                        rarity: { id: 3, name: Épico, color: '#FFDE59' }
+                        variant: { id: 2, name: Cromado, color: '#8C52FF' }
+                        season: { id: 1, name: Generación 1 }
+                        thumbnailUrl: https://files.example.com/spirits/12/thumbnail-v1.webp
+                        myStatus: null
                     page: { size: 12, number: 0, totalElements: 1, totalPages: 1 }
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /espiritus/{espirituId}:
+  /spirits/{spiritId}:
     get:
       tags: [Catálogo]
-      operationId: obtenerEspiritu
+      operationId: getSpirit
       summary: Detalle de un espíritu, con su modelo 3D
       security:
         - {}
-        - tokenJwt: []
+        - firebaseToken: []
       parameters:
-        - $ref: '#/components/parameters/EspirituId'
+        - $ref: '#/components/parameters/SpiritId'
       responses:
         '200':
           description: Detalle del espíritu.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EspirituDetalle'
+                $ref: '#/components/schemas/SpiritDetail'
               example:
                 id: 12
-                nombre: Muñeco
-                descripcion: Muñeco con cabeza de flecha.
-                rareza: { id: 3, nombre: Épico, color: '#FFDE59' }
-                variante: { id: 2, nombre: Cromado, color: '#8C52FF' }
-                generacion: { id: 1, nombre: Generación 1 }
-                miniaturaUrl: https://archivos.example.com/espiritus/12/miniatura-v1.webp
-                imagenUrl: https://archivos.example.com/espiritus/12/imagen-v1.webp
-                modeloUrl: https://archivos.example.com/espiritus/12/modelo-v1.glb
-                miEstado: { coleccionado: true, nivel: 5, maxed: true, enWishlist: false }
+                name: Muñeco
+                description: Muñeco con cabeza de flecha.
+                rarity: { id: 3, name: Épico, color: '#FFDE59' }
+                variant: { id: 2, name: Cromado, color: '#8C52FF' }
+                season: { id: 1, name: Generación 1 }
+                thumbnailUrl: https://files.example.com/spirits/12/thumbnail-v1.webp
+                imageUrl: https://files.example.com/spirits/12/image-v1.webp
+                modelUrl: https://files.example.com/spirits/12/model-v1.glb
+                myStatus: { collected: true, level: 5, maxed: true, inWishlist: false }
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/NoEncontrado'
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /coleccion/progreso:
+  /collection/progress:
     get:
       tags: [Colección]
-      operationId: obtenerProgreso
+      operationId: getProgress
       summary: Mi progreso total y por generación
       description: Alimenta la barra de progreso de la cabecera y «Todas mis colecciones» en el perfil.
       responses:
@@ -189,118 +189,118 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Progreso'
+                $ref: '#/components/schemas/Progress'
               example:
-                coleccionados: 117
+                collected: 117
                 maxed: 20
                 total: 270
-                generaciones:
-                  - generacion: { id: 1, nombre: Generación 1 }
-                    coleccionados: 117
+                seasons:
+                  - season: { id: 1, name: Generación 1 }
+                    collected: 117
                     maxed: 20
                     total: 270
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /coleccion/{espirituId}:
+  /collection/{spiritId}:
     parameters:
-      - $ref: '#/components/parameters/EspirituId'
+      - $ref: '#/components/parameters/SpiritId'
     put:
       tags: [Colección]
-      operationId: guardarEnColeccion
+      operationId: saveToCollection
       summary: Añadir a mi colección o cambiar su nivel
       description: |
         Repetir la misma petición deja el mismo resultado.
 
-        - Botón «Coleccionado»: enviar `nivel: 1`.
-        - Botón «Maxed»: enviar `nivel: 5`.
+        - Botón «Coleccionado»: enviar `level: 1`.
+        - Botón «Maxed»: enviar `level: 5`.
 
-        Si el espíritu estaba en mi wishlist, desaparece de ella: `enWishlist` vuelve
+        Si el espíritu estaba en mi wishlist, desaparece de ella: `inWishlist` vuelve
         siempre a `false`.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GuardarEnColeccion'
-            example: { nivel: 5 }
+              $ref: '#/components/schemas/SaveToCollection'
+            example: { level: 5 }
       responses:
         '200':
           description: Guardado. Devuelve el estado actualizado para repintar la tarjeta.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EstadoEspiritu'
-              example: { coleccionado: true, nivel: 5, maxed: true, enWishlist: false }
+                $ref: '#/components/schemas/SpiritStatus'
+              example: { collected: true, level: 5, maxed: true, inWishlist: false }
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/NoEncontrado'
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
     delete:
       tags: [Colección]
-      operationId: quitarDeColeccion
+      operationId: removeFromCollection
       summary: Quitar de mi colección
       description: Se pierde el nivel guardado y no vuelve a la wishlist. Si no estaba en la colección, responde igualmente 204.
       responses:
         '204':
           description: Ya no está en la colección.
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/NoEncontrado'
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /wishlist/{espirituId}:
+  /wishlist/{spiritId}:
     parameters:
-      - $ref: '#/components/parameters/EspirituId'
+      - $ref: '#/components/parameters/SpiritId'
     put:
       tags: [Wishlist]
-      operationId: anadirAWishlist
+      operationId: addToWishlist
       summary: Añadir a mi wishlist
       description: Sin cuerpo. Si ya estaba, responde igualmente 204. Si ya lo tengo en mi colección, responde 409.
       responses:
         '204':
           description: Está en la wishlist.
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/NoEncontrado'
+          $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/YaColeccionado'
+          $ref: '#/components/responses/AlreadyCollected'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
     delete:
       tags: [Wishlist]
-      operationId: quitarDeWishlist
+      operationId: removeFromWishlist
       summary: Quitar de mi wishlist
       description: Si no estaba, responde igualmente 204.
       responses:
         '204':
           description: Ya no está en la wishlist.
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/NoEncontrado'
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /usuarios/yo:
+  /users/me:
     get:
       tags: [Perfil]
-      operationId: obtenerMiPerfil
+      operationId: getMyProfile
       summary: Mi perfil
       description: El correo no se incluye, porque está en Firebase y el front lo lee de allí.
       responses:
@@ -309,21 +309,21 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Perfil'
+                $ref: '#/components/schemas/Profile'
               example:
                 id: 7
-                nombreUsuario: gustamboso7
+                username: gustamboso7
                 fortniteNickname: null
                 avatarUrl: null
-                idioma: es
-                rol: USUARIO
+                language: es
+                role: USER
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
     patch:
       tags: [Perfil]
-      operationId: actualizarMiPerfil
+      operationId: updateMyProfile
       summary: Cambiar mi perfil
       description: Se envían solo los campos que cambian. El rol no se puede cambiar desde aquí.
       requestBody:
@@ -331,60 +331,60 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ActualizarPerfil'
-            example: { nombreUsuario: gustamboso_pro, idioma: en }
+              $ref: '#/components/schemas/UpdateProfile'
+            example: { username: gustamboso_pro, language: en }
       responses:
         '200':
           description: Perfil actualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Perfil'
+                $ref: '#/components/schemas/Profile'
               example:
                 id: 7
-                nombreUsuario: gustamboso_pro
+                username: gustamboso_pro
                 fortniteNickname: null
                 avatarUrl: null
-                idioma: en
-                rol: USUARIO
+                language: en
+                role: USER
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '409':
-          $ref: '#/components/responses/NombreEnUso'
+          $ref: '#/components/responses/UsernameTaken'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
-  /usuarios/{usuarioId}/espiritus:
+  /users/{userId}/spirits:
     get:
       tags: [Colección]
-      operationId: listarEspiritusDeUsuario
+      operationId: listUserSpirits
       summary: Catálogo visto con la colección de otro usuario
       description: |
-        Cada espíritu trae el estado del otro usuario (`suEstado`) y el mío (`miEstado`),
+        Cada espíritu trae el estado del otro usuario (`theirStatus`) y el mío (`myStatus`),
         para poder compararlos.
 
         Solo se puede consultar si los dos usuarios son amigos. Si no lo son, responde 403.
 
-        Con `coleccionado=true` se obtiene solo su colección, y con `enWishlist=true`,
+        Con `collected=true` se obtiene solo su colección, y con `inWishlist=true`,
         su wishlist. Aquí esos filtros se refieren al otro usuario.
       parameters:
-        - name: usuarioId
+        - name: userId
           in: path
           required: true
           description: Identificador del otro usuario.
           schema: { type: integer, format: int64, minimum: 1 }
           example: 7
-        - $ref: '#/components/parameters/Nombre'
-        - $ref: '#/components/parameters/RarezaId'
-        - $ref: '#/components/parameters/VarianteId'
-        - $ref: '#/components/parameters/GeneracionId'
-        - name: coleccionado
+        - $ref: '#/components/parameters/Name'
+        - $ref: '#/components/parameters/RarityId'
+        - $ref: '#/components/parameters/VariantId'
+        - $ref: '#/components/parameters/SeasonId'
+        - name: collected
           in: query
           description: '`true`, solo los que tiene el otro usuario; `false`, solo los que le faltan.'
           schema: { type: boolean }
-        - name: enWishlist
+        - name: inWishlist
           in: query
           description: '`true`, solo los de la wishlist del otro usuario; `false`, solo los que no están en ella.'
           schema: { type: boolean }
@@ -397,52 +397,52 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginaEspiritusComparados'
+                $ref: '#/components/schemas/ComparedSpiritPage'
               example:
                 content:
                   - id: 12
-                    nombre: Muñeco
-                    rareza: { id: 3, nombre: Épico, color: '#FFDE59' }
-                    variante: { id: 2, nombre: Cromado, color: '#8C52FF' }
-                    generacion: { id: 1, nombre: Generación 1 }
-                    miniaturaUrl: https://archivos.example.com/espiritus/12/miniatura-v1.webp
-                    miEstado: { coleccionado: false, nivel: null, maxed: false, enWishlist: true }
-                    suEstado: { coleccionado: true, nivel: 1, maxed: false, enWishlist: false }
+                    name: Muñeco
+                    rarity: { id: 3, name: Épico, color: '#FFDE59' }
+                    variant: { id: 2, name: Cromado, color: '#8C52FF' }
+                    season: { id: 1, name: Generación 1 }
+                    thumbnailUrl: https://files.example.com/spirits/12/thumbnail-v1.webp
+                    myStatus: { collected: false, level: null, maxed: false, inWishlist: true }
+                    theirStatus: { collected: true, level: 1, maxed: false, inWishlist: false }
                 page: { size: 12, number: 0, totalElements: 1, totalPages: 1 }
         '400':
-          $ref: '#/components/responses/PeticionIncorrecta'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/SinSesion'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/NoSoisAmigos'
+          $ref: '#/components/responses/NotFriends'
         '404':
-          $ref: '#/components/responses/NoEncontrado'
+          $ref: '#/components/responses/NotFound'
         '500':
-          $ref: '#/components/responses/ErrorInterno'
+          $ref: '#/components/responses/InternalError'
 
 components:
   securitySchemes:
-    tokenJwt:
+    firebaseToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
       description: 'Token de identidad de Firebase, en la cabecera `Authorization: Bearer <token>`. Caduca en una hora; el SDK de Firebase lo renueva en el front.'
 
   parameters:
-    EspirituId:
-      name: espirituId
+    SpiritId:
+      name: spiritId
       in: path
       required: true
       description: Identificador del espíritu.
       schema: { type: integer, format: int64, minimum: 1 }
       example: 12
-    Nombre:
-      name: nombre
+    Name:
+      name: name
       in: query
       description: Texto contenido en el nombre, sin distinguir mayúsculas ni tildes.
       schema: { type: string, minLength: 1, maxLength: 80 }
-    RarezaId:
-      name: rarezaId
+    RarityId:
+      name: rarityId
       in: query
       description: Una o varias rarezas.
       style: form
@@ -450,8 +450,8 @@ components:
       schema:
         type: array
         items: { type: integer, format: int64 }
-    VarianteId:
-      name: varianteId
+    VariantId:
+      name: variantId
       in: query
       description: Una o varias variantes.
       style: form
@@ -459,8 +459,8 @@ components:
       schema:
         type: array
         items: { type: integer, format: int64 }
-    GeneracionId:
-      name: generacionId
+    SeasonId:
+      name: seasonId
       in: query
       description: Una generación. Sin este filtro, se devuelven todas.
       schema: { type: integer, format: int64 }
@@ -480,47 +480,47 @@ components:
       description: Orden de los resultados.
       schema:
         type: string
-        enum: ['nombre,asc', 'nombre,desc', 'id,asc', 'id,desc']
+        enum: ['name,asc', 'name,desc', 'id,asc', 'id,desc']
         default: 'id,asc'
 
   schemas:
-    Etiqueta:
+    Label:
       type: object
       description: Rareza o variante, con el color de su etiqueta en la tarjeta.
-      required: [id, nombre, color]
+      required: [id, name, color]
       properties:
         id: { type: integer, format: int64 }
-        nombre: { type: string }
+        name: { type: string }
         color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
 
-    Generacion:
+    Season:
       type: object
-      required: [id, nombre]
+      required: [id, name]
       properties:
         id: { type: integer, format: int64 }
-        nombre: { type: string }
+        name: { type: string }
 
-    DatosMaestros:
+    MasterData:
       type: object
-      required: [rarezas, variantes, generaciones]
+      required: [rarities, variants, seasons]
       properties:
-        rarezas:
+        rarities:
           type: array
-          items: { $ref: '#/components/schemas/Etiqueta' }
-        variantes:
+          items: { $ref: '#/components/schemas/Label' }
+        variants:
           type: array
-          items: { $ref: '#/components/schemas/Etiqueta' }
-        generaciones:
+          items: { $ref: '#/components/schemas/Label' }
+        seasons:
           type: array
-          items: { $ref: '#/components/schemas/Generacion' }
+          items: { $ref: '#/components/schemas/Season' }
 
-    EstadoEspiritu:
+    SpiritStatus:
       type: object
       description: Relación de un usuario con un espíritu.
-      required: [coleccionado, nivel, maxed, enWishlist]
+      required: [collected, level, maxed, inWishlist]
       properties:
-        coleccionado: { type: boolean }
-        nivel:
+        collected: { type: boolean }
+        level:
           type: [integer, 'null']
           format: int32
           minimum: 1
@@ -528,53 +528,53 @@ components:
           description: Nulo si no está en la colección.
         maxed:
           type: boolean
-          description: Verdadero cuando `nivel` es 5, y entonces la tarjeta muestra «Maxed». Lo calcula el back.
-        enWishlist:
+          description: Verdadero cuando `level` es 5, y entonces la tarjeta muestra «Maxed». Lo calcula el back.
+        inWishlist:
           type: boolean
-          description: Nunca es verdadero a la vez que `coleccionado`.
+          description: Nunca es verdadero a la vez que `collected`.
 
-    EspirituResumen:
+    SpiritSummary:
       type: object
       description: Lo necesario para pintar una tarjeta.
-      required: [id, nombre, rareza, variante, generacion, miniaturaUrl, miEstado]
+      required: [id, name, rarity, variant, season, thumbnailUrl, myStatus]
       properties:
         id: { type: integer, format: int64 }
-        nombre: { type: string }
-        rareza: { $ref: '#/components/schemas/Etiqueta' }
-        variante: { $ref: '#/components/schemas/Etiqueta' }
-        generacion: { $ref: '#/components/schemas/Generacion' }
-        miniaturaUrl: { type: string, format: uri }
-        miEstado:
+        name: { type: string }
+        rarity: { $ref: '#/components/schemas/Label' }
+        variant: { $ref: '#/components/schemas/Label' }
+        season: { $ref: '#/components/schemas/Season' }
+        thumbnailUrl: { type: string, format: uri }
+        myStatus:
           description: Nulo si no hay sesión.
           oneOf:
-            - $ref: '#/components/schemas/EstadoEspiritu'
+            - $ref: '#/components/schemas/SpiritStatus'
             - type: 'null'
 
-    EspirituDetalle:
+    SpiritDetail:
       allOf:
-        - $ref: '#/components/schemas/EspirituResumen'
+        - $ref: '#/components/schemas/SpiritSummary'
         - type: object
-          required: [descripcion, imagenUrl, modeloUrl]
+          required: [description, imageUrl, modelUrl]
           properties:
-            descripcion: { type: [string, 'null'] }
-            imagenUrl:
+            description: { type: [string, 'null'] }
+            imageUrl:
               type: string
               format: uri
               description: Imagen grande. Se muestra mientras carga el modelo 3D o si no lo hay.
-            modeloUrl:
+            modelUrl:
               type: [string, 'null']
               format: uri
               description: Modelo `.glb`. Nulo si el espíritu todavía no tiene modelo 3D.
 
-    EspirituComparado:
+    ComparedSpirit:
       allOf:
-        - $ref: '#/components/schemas/EspirituResumen'
+        - $ref: '#/components/schemas/SpiritSummary'
         - type: object
-          required: [suEstado]
+          required: [theirStatus]
           properties:
-            suEstado: { $ref: '#/components/schemas/EstadoEspiritu' }
+            theirStatus: { $ref: '#/components/schemas/SpiritStatus' }
 
-    InfoPagina:
+    PageInfo:
       type: object
       description: Mismo formato que `PagedModel` de Spring Data.
       required: [size, number, totalElements, totalPages]
@@ -584,95 +584,95 @@ components:
         totalElements: { type: integer, format: int64 }
         totalPages: { type: integer, format: int64 }
 
-    PaginaEspiritus:
+    SpiritPage:
       type: object
       required: [content, page]
       properties:
         content:
           type: array
-          items: { $ref: '#/components/schemas/EspirituResumen' }
-        page: { $ref: '#/components/schemas/InfoPagina' }
+          items: { $ref: '#/components/schemas/SpiritSummary' }
+        page: { $ref: '#/components/schemas/PageInfo' }
 
-    PaginaEspiritusComparados:
+    ComparedSpiritPage:
       type: object
       required: [content, page]
       properties:
         content:
           type: array
-          items: { $ref: '#/components/schemas/EspirituComparado' }
-        page: { $ref: '#/components/schemas/InfoPagina' }
+          items: { $ref: '#/components/schemas/ComparedSpirit' }
+        page: { $ref: '#/components/schemas/PageInfo' }
 
-    GuardarEnColeccion:
+    SaveToCollection:
       type: object
-      required: [nivel]
+      required: [level]
       properties:
-        nivel: { type: integer, format: int32, minimum: 1, maximum: 5 }
+        level: { type: integer, format: int32, minimum: 1, maximum: 5 }
 
-    NombreUsuario:
+    Username:
       type: string
       description: Único en toda la web, sin distinguir mayúsculas.
       minLength: 3
       maxLength: 20
       pattern: '^[A-Za-z0-9_]+$'
 
-    Idioma:
+    Language:
       type: string
       description: Idioma de la web.
       enum: [es, en]
 
-    Perfil:
+    Profile:
       type: object
-      required: [id, nombreUsuario, fortniteNickname, avatarUrl, idioma, rol]
+      required: [id, username, fortniteNickname, avatarUrl, language, role]
       properties:
         id:
           type: integer
           format: int64
           description: Identificador interno. No es el UID de Firebase.
-        nombreUsuario:
+        username:
           description: El back genera uno provisional en el primer acceso y el usuario puede cambiarlo.
-          $ref: '#/components/schemas/NombreUsuario'
+          $ref: '#/components/schemas/Username'
         fortniteNickname: { type: [string, 'null'], maxLength: 32 }
         avatarUrl: { type: [string, 'null'], format: uri }
-        idioma: { $ref: '#/components/schemas/Idioma' }
-        rol:
+        language: { $ref: '#/components/schemas/Language' }
+        role:
           type: string
-          enum: [USUARIO, ADMIN]
+          enum: [USER, ADMIN]
           description: Sirve para mostrar u ocultar el panel de administración. El back comprueba el permiso en cada petición.
 
-    ActualizarPerfil:
+    UpdateProfile:
       type: object
       minProperties: 1
       additionalProperties: false
       properties:
-        nombreUsuario: { $ref: '#/components/schemas/NombreUsuario' }
+        username: { $ref: '#/components/schemas/Username' }
         fortniteNickname:
           type: [string, 'null']
           minLength: 1
           maxLength: 32
           description: Nulo para borrarlo.
-        idioma: { $ref: '#/components/schemas/Idioma' }
+        language: { $ref: '#/components/schemas/Language' }
 
-    ProgresoGeneracion:
+    SeasonProgress:
       type: object
-      required: [generacion, coleccionados, maxed, total]
+      required: [season, collected, maxed, total]
       properties:
-        generacion: { $ref: '#/components/schemas/Generacion' }
-        coleccionados: { type: integer, format: int64, minimum: 0 }
+        season: { $ref: '#/components/schemas/Season' }
+        collected: { type: integer, format: int64, minimum: 0 }
         maxed: { type: integer, format: int64, minimum: 0 }
         total: { type: integer, format: int64, minimum: 0 }
 
-    Progreso:
+    Progress:
       type: object
-      required: [coleccionados, maxed, total, generaciones]
+      required: [collected, maxed, total, seasons]
       properties:
-        coleccionados: { type: integer, format: int64, minimum: 0 }
+        collected: { type: integer, format: int64, minimum: 0 }
         maxed: { type: integer, format: int64, minimum: 0 }
         total: { type: integer, format: int64, minimum: 0 }
-        generaciones:
+        seasons:
           type: array
-          items: { $ref: '#/components/schemas/ProgresoGeneracion' }
+          items: { $ref: '#/components/schemas/SeasonProgress' }
 
-    Problema:
+    Problem:
       type: object
       description: Error en formato RFC 9457.
       required: [title, status]
@@ -682,78 +682,78 @@ components:
         status: { type: integer, format: int32 }
         detail: { type: string, description: Explicación para mostrar o depurar. }
         instance: { type: string, format: uri-reference }
-        errores:
+        errors:
           type: array
           description: Solo en errores de validación, uno por campo.
           items:
             type: object
-            required: [campo, mensaje]
+            required: [field, message]
             properties:
-              campo: { type: string }
-              mensaje: { type: string }
+              field: { type: string }
+              message: { type: string }
 
   responses:
-    PeticionIncorrecta:
+    BadRequest:
       description: Algún parámetro o campo no es válido.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: Petición incorrecta
             status: 400
             detail: Hay campos no válidos.
-            errores:
-              - { campo: nivel, mensaje: debe estar entre 1 y 5 }
-    SinSesion:
+            errors:
+              - { field: level, message: debe estar entre 1 y 5 }
+    Unauthorized:
       description: Falta el token, ha caducado o no es válido.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: Sesión necesaria
             status: 401
             detail: Inicia sesión para continuar.
-    NoSoisAmigos:
+    NotFriends:
       description: Hay sesión, pero el otro usuario no es mi amigo.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: Acceso no permitido
             status: 403
             detail: Solo puedes ver la colección de tus amigos.
-    NombreEnUso:
+    UsernameTaken:
       description: Otro usuario ya tiene ese nombre.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: Nombre en uso
             status: 409
             detail: Ese nombre de usuario ya está ocupado.
-    YaColeccionado:
+    AlreadyCollected:
       description: El espíritu ya está en mi colección, así que no puede ir a la wishlist.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: Ya coleccionado
             status: 409
             detail: Ya tienes este espíritu en tu colección.
-    NoEncontrado:
+    NotFound:
       description: No existe el espíritu o el usuario indicado.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: No encontrado
             status: 404
             detail: No existe el espíritu 999.
-    ErrorInterno:
+    InternalError:
       description: Error inesperado del servidor. No incluye detalles internos.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
+          schema: { $ref: '#/components/schemas/Problem' }
           example:
             title: Error interno
             status: 500
